@@ -346,20 +346,21 @@ function ConnectedAccountsSection() {
     setLinking(null);
   };
 
-  const handleUnlink = async (providerId: string) => {
-    setUnlinking(providerId);
+  const handleUnlink = async (account: LinkedAccount) => {
+    setUnlinking(account.id);
     setError("");
     setSuccess("");
 
+    // Better Auth 1.7 identifies the linked account row by its id, not by providerId.
     const { error: unlinkError } = await authClient.unlinkAccount({
-      providerId,
+      accountId: account.id,
     });
 
     if (unlinkError) {
       setError(unlinkError.message ?? "Failed to unlink account.");
     } else {
-      setSuccess(`Disconnected from ${getProviderLabel(providerId)}.`);
-      setAccounts((prev) => prev.filter((a) => a.providerId !== providerId));
+      setSuccess(`Disconnected from ${getProviderLabel(account.providerId)}.`);
+      setAccounts((prev) => prev.filter((a) => a.id !== account.id));
     }
     setUnlinking(null);
   };
@@ -410,11 +411,11 @@ function ConnectedAccountsSection() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => handleUnlink(account.providerId)}
-                  disabled={unlinking === account.providerId}
+                  onClick={() => handleUnlink(account)}
+                  disabled={unlinking === account.id}
                   aria-label={`Disconnect ${getProviderLabel(account.providerId)}`}
                 >
-                  {unlinking === account.providerId ? (
+                  {unlinking === account.id ? (
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   ) : (
                     <Unlink className="h-4 w-4 text-destructive" aria-hidden="true" />
@@ -654,8 +655,10 @@ function TwoFactorSection() {
       return;
     }
 
-    setTotpUri(data?.totpURI ?? "");
-    setBackupCodes(data?.backupCodes ?? []);
+    // In 1.7 the enable response is a union; only the TOTP variant carries the URI and codes.
+    const totp = data && "totpURI" in data ? data : null;
+    setTotpUri(totp?.totpURI ?? "");
+    setBackupCodes(totp?.backupCodes ?? []);
     setView("verify-disable");
     setLoading(false);
   };
