@@ -1,10 +1,22 @@
 "use client";
 
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { Shield } from "lucide-react";
 import { SignInButton } from "@/components/auth/sign-in-button";
 import { SignUpButton } from "@/components/auth/sign-up-button";
 import { UserButton } from "@/components/auth/user-button";
 import { Show } from "@/components/auth/show";
+
+// The account deletion link redirects here with this flag once the account is gone.
+function AccountDeletedNotice() {
+  if (!useSearchParams().has("account-deleted")) return null;
+  return (
+    <p className="text-sm text-green-600" role="status">
+      Your account and its data have been deleted.
+    </p>
+  );
+}
 
 export default function Home() {
   return (
@@ -20,6 +32,10 @@ export default function Home() {
           A Next.js client application using Better Auth with a separate
           authentication server.
         </p>
+
+        <Suspense fallback={null}>
+          <AccountDeletedNotice />
+        </Suspense>
 
         <Show when="signed-out">
           <div className="flex gap-4 justify-center">

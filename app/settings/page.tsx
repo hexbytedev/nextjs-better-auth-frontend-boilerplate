@@ -346,20 +346,21 @@ function ConnectedAccountsSection() {
     setLinking(null);
   };
 
-  const handleUnlink = async (providerId: string) => {
-    setUnlinking(providerId);
+  const handleUnlink = async (account: LinkedAccount) => {
+    setUnlinking(account.id);
     setError("");
     setSuccess("");
 
+    // Better Auth 1.7 identifies the linked account row by its id, not by providerId.
     const { error: unlinkError } = await authClient.unlinkAccount({
-      providerId,
+      accountId: account.id,
     });
 
     if (unlinkError) {
       setError(unlinkError.message ?? "Failed to unlink account.");
     } else {
-      setSuccess(`Disconnected from ${getProviderLabel(providerId)}.`);
-      setAccounts((prev) => prev.filter((a) => a.providerId !== providerId));
+      setSuccess(`Disconnected from ${getProviderLabel(account.providerId)}.`);
+      setAccounts((prev) => prev.filter((a) => a.id !== account.id));
     }
     setUnlinking(null);
   };
@@ -410,11 +411,11 @@ function ConnectedAccountsSection() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => handleUnlink(account.providerId)}
-                  disabled={unlinking === account.providerId}
+                  onClick={() => handleUnlink(account)}
+                  disabled={unlinking === account.id}
                   aria-label={`Disconnect ${getProviderLabel(account.providerId)}`}
                 >
-                  {unlinking === account.providerId ? (
+                  {unlinking === account.id ? (
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   ) : (
                     <Unlink className="h-4 w-4 text-destructive" aria-hidden="true" />
@@ -654,8 +655,10 @@ function TwoFactorSection() {
       return;
     }
 
-    setTotpUri(data?.totpURI ?? "");
-    setBackupCodes(data?.backupCodes ?? []);
+    // In 1.7 the enable response is a union; only the TOTP variant carries the URI and codes.
+    const totp = data && "totpURI" in data ? data : null;
+    setTotpUri(totp?.totpURI ?? "");
+    setBackupCodes(totp?.backupCodes ?? []);
     setView("verify-disable");
     setLoading(false);
   };
@@ -1067,6 +1070,79 @@ function SessionsSection() {
   );
 }
 
+function DeleteAccountForm() {
+  const { user } = useAuth();
+  const email = (user as { email?: string | null })?.email ?? "";
+  const [confirmEmail, setConfirmEmail] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  // Typing the address guards against a stray click; the emailed link is the real confirmation.
+  const confirmed = email !== "" && confirmEmail.trim().toLowerCase() === email.toLowerCase();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!confirmed) return;
+    setError("");
+    setLoading(true);
+
+    const { error: deleteError } = await authClient.deleteUser({
+      callbackURL: `${window.location.origin}/?account-deleted=1`,
+    });
+
+    if (deleteError) {
+      setError(deleteError.message ?? "We could not send the confirmation email. Try again.");
+    } else {
+      setSentTo(email);
+      setConfirmEmail("");
+    }
+    setLoading(false);
+  };
+
+  if (sentTo) {
+    return (
+      <p className="text-sm text-green-600" role="status" aria-live="polite">
+        We sent a confirmation link to {sentTo}. Open it in this browser to delete your account.
+        Nothing is deleted until you click it.
+      </p>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        This permanently deletes your account, sessions, passkeys, two-factor settings and
+        linked sign-in methods. It cannot be undone.
+      </p>
+      {error ? (
+        <p className="text-sm text-destructive" role="alert">{error}</p>
+      ) : null}
+      <div className="space-y-2">
+        <Label htmlFor="settings-delete-confirm">
+          Type <span className="font-medium">{email}</span> to confirm
+        </Label>
+        <Input
+          id="settings-delete-confirm"
+          type="email"
+          value={confirmEmail}
+          onChange={(e) => setConfirmEmail(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </div>
+      <Button type="submit" variant="destructive" disabled={!confirmed || loading}>
+        {loading ? (
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
+        )}
+        {loading ? "Sending…" : "Email me a deletion link"}
+      </Button>
+    </form>
+  );
+}
+
 function DangerZoneSection() {
   const { signOut } = useAuth();
 
@@ -1078,14 +1154,18 @@ function DangerZoneSection() {
           Danger Zone
         </CardTitle>
         <CardDescription>
-          Sign out from your account on this device.
+          Sign out on this device, or delete your account.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-6">
         <Button variant="destructive" onClick={signOut}>
           <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
           Sign Out
         </Button>
+        <div className="border-t pt-6">
+          <h3 className="mb-2 text-sm font-semibold">Delete account</h3>
+          <DeleteAccountForm />
+        </div>
       </CardContent>
     </Card>
   );
