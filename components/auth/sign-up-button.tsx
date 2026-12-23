@@ -12,8 +12,8 @@ export function SignUpButton({
   return (
     <Link href={redirectUrl}>
       {children ?? (
-        <Button variant="outline">
-          <UserPlus className="mr-2 h-4 w-4" aria-hidden="true" />
+        <Button variant="outline" size="sm">
+          <UserPlus className="hidden sm:block" aria-hidden="true" />
           Sign Up
         </Button>
       )}

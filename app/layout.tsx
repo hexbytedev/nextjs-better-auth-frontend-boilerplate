@@ -1,28 +1,26 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono, Inter, Outfit } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Fraunces, Manrope } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { Navbar } from "@/components/navbar";
+import { Providers } from "@/components/providers";
 
-const outfitHeading = Outfit({ subsets: ["latin"], variable: "--font-heading" });
+const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const fraunces = Fraunces({
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  variable: "--font-fraunces",
+  style: ["normal", "italic"],
+  axes: ["opsz", "SOFT"],
 });
 
 export const metadata: Metadata = {
-  title: "Better Auth Client",
-  description: "Next.js client with Better Auth on a separate server",
+  title: "Morrow",
+  description: "Book hair, nails, skin, massage and brow appointments at independent shops.",
 };
+
+export const viewport: Viewport = { themeColor: "#f5f3ee" };
 
 export default function RootLayout({
   children,
@@ -32,20 +30,14 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={cn(
-        "h-full",
-        "antialiased",
-        geistSans.variable,
-        geistMono.variable,
-        "font-sans",
-        inter.variable,
-        outfitHeading.variable
-      )}
+      className={cn("h-full antialiased", manrope.variable, fraunces.variable)}
     >
       <body className="min-h-full flex flex-col">
         <AuthProvider>
-          <Navbar />
-          {children}
+          <Providers>
+            <Navbar />
+            {children}
+          </Providers>
         </AuthProvider>
       </body>
     </html>

@@ -101,9 +101,9 @@ function ProfileSection() {
           </div>
           <Button type="submit" disabled={loading}>
             {loading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+              <Loader2 className="animate-spin" aria-hidden="true" />
             ) : (
-              <Save className="mr-2 h-4 w-4" aria-hidden="true" />
+              <Save aria-hidden="true" />
             )}
             {loading ? "Saving…" : "Save Changes"}
           </Button>
@@ -177,9 +177,9 @@ function EmailSection() {
           </div>
           <Button type="submit" disabled={loading || !newEmail}>
             {loading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+              <Loader2 className="animate-spin" aria-hidden="true" />
             ) : (
-              <Mail className="mr-2 h-4 w-4" aria-hidden="true" />
+              <Mail aria-hidden="true" />
             )}
             {loading ? "Sending…" : "Change Email"}
           </Button>
@@ -272,9 +272,9 @@ function PasswordSection() {
           </div>
           <Button type="submit" disabled={loading}>
             {loading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+              <Loader2 className="animate-spin" aria-hidden="true" />
             ) : (
-              <KeyRound className="mr-2 h-4 w-4" aria-hidden="true" />
+              <KeyRound aria-hidden="true" />
             )}
             {loading ? "Changing…" : "Change Password"}
           </Button>
@@ -439,9 +439,9 @@ function ConnectedAccountsSection() {
                   disabled={linking === provider}
                 >
                   {linking === provider ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                    <Loader2 className="animate-spin" aria-hidden="true" />
                   ) : (
-                    <Link2 className="mr-2 h-4 w-4" aria-hidden="true" />
+                    <Link2 aria-hidden="true" />
                   )}
                   {getProviderLabel(provider)}
                 </Button>
@@ -585,9 +585,9 @@ function PasskeySection() {
 
         <Button onClick={handleRegister} disabled={registering} variant="outline">
           {registering ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+            <Loader2 className="animate-spin" aria-hidden="true" />
           ) : (
-            <Fingerprint className="mr-2 h-4 w-4" aria-hidden="true" />
+            <Fingerprint aria-hidden="true" />
           )}
           {registering ? "Registering…" : "Add Passkey"}
         </Button>
@@ -737,7 +737,7 @@ function TwoFactorSection() {
 
         {view === "idle" && !isTwoFactorEnabled ? (
           <Button onClick={() => setView("setup")} variant="outline">
-            <Shield className="mr-2 h-4 w-4" aria-hidden="true" />
+            <Shield aria-hidden="true" />
             Enable 2FA
           </Button>
         ) : null}
@@ -767,9 +767,9 @@ function TwoFactorSection() {
             <div className="flex gap-2">
               <Button type="submit" disabled={loading}>
                 {loading ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                  <Loader2 className="animate-spin" aria-hidden="true" />
                 ) : (
-                  <Shield className="mr-2 h-4 w-4" aria-hidden="true" />
+                  <Shield aria-hidden="true" />
                 )}
                 {loading ? "Enabling…" : "Enable"}
               </Button>
@@ -848,9 +848,9 @@ function TwoFactorSection() {
             <div className="flex gap-2">
               <Button type="submit" disabled={loading || verifyCode.length < 6}>
                 {loading ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                  <Loader2 className="animate-spin" aria-hidden="true" />
                 ) : (
-                  <Shield className="mr-2 h-4 w-4" aria-hidden="true" />
+                  <Shield aria-hidden="true" />
                 )}
                 {loading ? "Verifying…" : "Verify & Enable"}
               </Button>
@@ -880,9 +880,9 @@ function TwoFactorSection() {
             <div className="flex gap-2">
               <Button type="submit" variant="destructive" disabled={loading}>
                 {loading ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                  <Loader2 className="animate-spin" aria-hidden="true" />
                 ) : (
-                  <Shield className="mr-2 h-4 w-4" aria-hidden="true" />
+                  <Shield aria-hidden="true" />
                 )}
                 {loading ? "Disabling…" : "Disable 2FA"}
               </Button>
@@ -1056,9 +1056,9 @@ function SessionsSection() {
                 className="mt-2"
               >
                 {revokingAll ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                  <Loader2 className="animate-spin" aria-hidden="true" />
                 ) : (
-                  <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
+                  <Trash2 aria-hidden="true" />
                 )}
                 {revokingAll ? "Revoking…" : "Revoke All Other Sessions"}
               </Button>
@@ -1133,9 +1133,9 @@ function DeleteAccountForm() {
       </div>
       <Button type="submit" variant="destructive" disabled={!confirmed || loading}>
         {loading ? (
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+          <Loader2 className="animate-spin" aria-hidden="true" />
         ) : (
-          <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
+          <Trash2 aria-hidden="true" />
         )}
         {loading ? "Sending…" : "Email me a deletion link"}
       </Button>
@@ -1159,7 +1159,7 @@ function DangerZoneSection() {
       </CardHeader>
       <CardContent className="space-y-6">
         <Button variant="destructive" onClick={signOut}>
-          <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
+          <LogOut aria-hidden="true" />
           Sign Out
         </Button>
         <div className="border-t pt-6">

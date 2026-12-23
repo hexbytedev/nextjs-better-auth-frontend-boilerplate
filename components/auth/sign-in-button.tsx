@@ -12,8 +12,8 @@ export function SignInButton({
   return (
     <Link href={redirectUrl}>
       {children ?? (
-        <Button variant="default">
-          <LogIn className="mr-2 h-4 w-4" aria-hidden="true" />
+        <Button variant="default" size="sm">
+          <LogIn className="hidden sm:block" aria-hidden="true" />
           Sign In
         </Button>
       )}

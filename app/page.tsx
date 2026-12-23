@@ -1,18 +1,19 @@
 "use client";
 
 import { Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Shield } from "lucide-react";
+import { BrandMark } from "@/components/brand-mark";
+import { buttonVariants } from "@/components/ui/button";
 import { SignInButton } from "@/components/auth/sign-in-button";
 import { SignUpButton } from "@/components/auth/sign-up-button";
-import { UserButton } from "@/components/auth/user-button";
 import { Show } from "@/components/auth/show";
 
 // The account deletion link redirects here with this flag once the account is gone.
 function AccountDeletedNotice() {
   if (!useSearchParams().has("account-deleted")) return null;
   return (
-    <p className="text-sm text-green-600" role="status">
+    <p className="text-sm text-sage-ink" role="status">
       Your account and its data have been deleted.
     </p>
   );
@@ -23,15 +24,16 @@ export default function Home() {
     <div className="flex flex-1 items-center justify-center">
       <div className="text-center space-y-6">
         <div className="flex justify-center">
-          <div className="rounded-full bg-primary/10 p-4">
-            <Shield className="h-10 w-10 text-primary" />
-          </div>
+          <BrandMark className="size-16" />
         </div>
-        <h1 className="text-4xl font-bold">Better Auth Client</h1>
+        <h1 className="editorial text-6xl sm:text-7xl">Morrow</h1>
         <p className="text-muted-foreground max-w-md mx-auto">
-          A Next.js client application using Better Auth with a separate
-          authentication server.
+          Pick a city and a treatment, compare independent shops, and book a free
+          time. Prices include VAT; you pay at the shop.
         </p>
+        <Link href="/explore" className={buttonVariants({ size: "lg" })}>
+          Find a shop
+        </Link>
 
         <Suspense fallback={null}>
           <AccountDeletedNotice />
@@ -45,12 +47,9 @@ export default function Home() {
         </Show>
 
         <Show when="signed-in">
-          <div className="flex flex-col items-center gap-4">
-            <UserButton />
-            <p className="text-sm text-muted-foreground">
-              You are signed in
-            </p>
-          </div>
+          <Link href="/dashboard" className="block text-sm underline underline-offset-4">
+            Go to my home
+          </Link>
         </Show>
       </div>
     </div>

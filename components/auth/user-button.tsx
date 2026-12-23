@@ -68,7 +68,7 @@ export function UserButton() {
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => signOut()} className="cursor-pointer">
-          <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
+          <LogOut aria-hidden="true" />
           Sign Out
         </DropdownMenuItem>
       </DropdownMenuContent>
