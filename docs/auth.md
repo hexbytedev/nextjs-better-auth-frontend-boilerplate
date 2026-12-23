@@ -75,13 +75,13 @@ Email/password sign-in **plus passkey sign-in**, with typed error handling and a
 - On an `EMAIL_NOT_VERIFIED` error, shows an inline `<VerificationPending>` panel (resend with a 60s cooldown).
 
 ```tsx
-<SignInForm />                                       {/* standalone with Card */}
+<SignInForm />                                       {/* full sign-in screen (AuthShell) */}
 <SignInForm showCardWrapper={false} />               {/* bare form */}
 ```
 
 | Prop | Type | Default |
 | --- | --- | --- |
-| `onSuccess` | `() => void` | `window.location.href = "/dashboard"` |
+| `onSuccess` | `() => void` | Go to the `callbackURL` of the address (same site only), else `/dashboard` |
 | `showCardWrapper` | `boolean` | `true` |
 
 Error codes: `INVALID_EMAIL_OR_PASSWORD`, `EMAIL_NOT_VERIFIED`, `INVALID_EMAIL`, `FAILED_TO_CREATE_SESSION`, HTTP 429.
@@ -92,7 +92,7 @@ Error codes: `INVALID_EMAIL_OR_PASSWORD`, `EMAIL_NOT_VERIFIED`, `INVALID_EMAIL`,
 
 ### `<SignUpForm>`
 
-Same props as `SignInForm`. Collects first name, last name (combined into `name`), email, and password. After signup, shows a full-screen `<VerificationPending>` ("Check your email") screen when verification is required; otherwise runs `onSuccess`.
+Same props as `SignInForm`. Collects full name, email, and password (at least 10 characters with upper and lower case letters and a number, checked in the browser). After signup, shows the `<VerificationPending>` screen ("Check your email") screen when verification is required; otherwise runs `onSuccess`.
 
 Error codes: `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`, `INVALID_EMAIL`, `INVALID_PASSWORD`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `FAILED_TO_CREATE_USER`, `FAILED_TO_CREATE_SESSION`, HTTP 429.
 
@@ -119,6 +119,18 @@ Avatar with dropdown (name, email, Settings, Sign Out).
 Renders `null` while session loads.
 
 ---
+
+## Password reset and two-factor pages
+
+| Route or step | Better Auth call |
+| --- | --- |
+| `/forgot-password` | `requestPasswordReset` (same answer whether or not the account exists) |
+| `/reset-password?token=…` | `resetPassword`, then `signOut` and on to `/sign-in?changed=1` |
+| Second step in `<SignInForm>` | `twoFactor.verifyTotp` or `twoFactor.verifyBackupCode` |
+
+The device is only trusted for 30 days if the user ticks the box.
+
+Email codes need `EMAIL_OTP_ENABLED` on the auth server. It switches on the code screen after sign-up and "Sign in with an emailed code" (`signIn.emailOtp`). Better Auth does not ask for the second factor on emailed-code sign-in, and by default creates an account for an unknown address.
 
 ## Usage Examples
 

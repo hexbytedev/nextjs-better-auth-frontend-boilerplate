@@ -170,7 +170,7 @@ app/
   page.tsx                # Landing page
   sign-in/page.tsx        # Sign in (Suspense + callbackURL)
   sign-up/page.tsx        # Sign up (Suspense + callbackURL)
-  dashboard/page.tsx      # Protected: profile card
+  dashboard/page.tsx      # Protected: sends each role to its home
   settings/page.tsx       # Protected: profile, email, password,
                           #   connected accounts, passkeys, 2FA, sessions
 components/
@@ -195,7 +195,7 @@ docs/
 ## How It Works
 
 - **Client** (`lib/auth-client.ts`) — `createAuthClient` with `baseURL` pointing at the separate auth server, registering the `twoFactorClient` and `passkeyClient` plugins.
-- **Proxy** (`proxy.ts`) — runs before matched requests and checks for the presence of a session cookie (`__Secure-better-auth.session_token` or `better-auth.session_token`). Unauthenticated hits on `/dashboard` and `/settings` are redirected to `/sign-in?callbackURL=<path>`; authenticated hits on the auth routes are redirected to `/dashboard`. It is an optimistic check — it does not validate the session — so pages still fetch the live session client-side.
+- **Proxy** (`proxy.ts`) — runs before matched requests and checks for the presence of a session cookie (`__Secure-better-auth.session_token` or `better-auth.session_token`). Unauthenticated hits on the routes in `lib/routes.ts` are redirected to `/sign-in?callbackURL=<path>`; authenticated hits on the auth routes are redirected to `/dashboard`. It is an optimistic check — it does not validate the session — so pages still fetch the live session client-side.
 - **Pages/components** — use `useAuth()` (backed by `authClient.useSession()`) for session state and call `authClient.signIn.*`, `authClient.signUp.*`, `authClient.twoFactor.*`, `authClient.passkey.*`, etc. against the auth server.
 
 ## Docker
