@@ -1,17 +1,12 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
-import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Mail, Send, ArrowLeft, Loader2, type LucideIcon } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { AuthHead, AuthShell } from "@/components/auth/auth-shell";
+import { OtpInput } from "@/components/auth/otp-input";
+import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 
 const COOLDOWN_SECONDS = 60;
@@ -19,10 +14,11 @@ const COOLDOWN_SECONDS = 60;
 interface VerificationPendingProps {
   email: string;
   callbackURL?: string;
+  /** Where to go once the code is confirmed. */
+  next?: string;
   variant?: "card" | "inline";
   title?: string;
   description?: ReactNode;
-  icon?: LucideIcon;
   backHref?: string;
   backLabel?: string;
 }
@@ -30,10 +26,10 @@ interface VerificationPendingProps {
 export function VerificationPending({
   email,
   callbackURL,
+  next,
   variant = "card",
-  title = "Check your email",
+  title = "Check your e-mail",
   description,
-  icon: Icon = Mail,
   backHref = "/sign-in",
   backLabel = "Back to sign in",
 }: VerificationPendingProps) {
@@ -50,10 +46,17 @@ export function VerificationPending({
   const handleResend = useCallback(async () => {
     setResending(true);
 
-    const { error } = await authClient.sendVerificationEmail({
+    // Servers with codes switched on send a new code, the others a new link.
+    let { error } = await authClient.emailOtp.sendVerificationOtp({
       email,
-      callbackURL: callbackURL ?? `${window.location.origin}/sign-in`,
+      type: "email-verification",
     });
+    if (error?.status === 404) {
+      ({ error } = await authClient.sendVerificationEmail({
+        email,
+        callbackURL: callbackURL ?? `${window.location.origin}/sign-in`,
+      }));
+    }
 
     if (!error) {
       setResent(true);
@@ -72,90 +75,99 @@ export function VerificationPending({
 
   const defaultDescription = (
     <>
-      We sent a verification link to{" "}
-      <span className="font-medium text-foreground">{email}</span>. Click the
-      link to verify your account and sign in.
+      We sent an email to{" "}
+      <strong className="break-words">{email}</strong>. Enter the
+      6-digit code from it, or click the link if it has one.
     </>
   );
 
   const resendButton = (
-    <Button
-      variant="outline"
-      onClick={handleResend}
-      disabled={resending || cooldown > 0}
-    >
-      {resending ? (
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-      ) : (
-        <Send className="mr-2 h-4 w-4" aria-hidden="true" />
-      )}
-      {resending
-        ? "Sending…"
-        : cooldown > 0
-          ? `Resend in ${cooldown}s`
-          : "Resend Verification Email"}
+    <Button variant="ghost" size="sm" onClick={handleResend} disabled={resending || cooldown > 0}>
+      {resending ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+      {resending ? "Sending…" : cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend code"}
     </Button>
+  );
+
+  const resentNote = resent ? (
+    <p className="rounded-lg bg-sage-pale px-3.5 py-3 text-sm text-sage-ink" role="status">
+      New e-mail sent. Check your inbox.
+    </p>
+  ) : null;
+
+  const resendRow = (
+    <div className="flex flex-wrap items-center justify-center gap-1.5 text-sm text-muted-foreground">
+      <span>Didn&apos;t get it? Check spam, or</span>
+      {resendButton}
+    </div>
   );
 
   if (variant === "inline") {
     return (
-      <div
-        className="mt-4 rounded-lg border border-border bg-muted/50 p-4"
-        role="status"
-        aria-live="polite"
-      >
-        <div className="flex flex-col items-center gap-3 text-center">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
-            <Icon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-medium">Email Not Verified</p>
-            <p className="text-sm text-muted-foreground">
-              {description ?? "Please check your inbox for a verification link."}
-            </p>
-          </div>
-          {resent ? (
-            <p className="text-sm text-muted-foreground">
-              Verification email sent. Check your inbox.
-            </p>
-          ) : null}
-          <div>{resendButton}</div>
+      <div className="grid gap-4 rounded-2xl border bg-card p-4" role="status" aria-live="polite">
+        <div className="grid gap-1 text-center">
+          <p className="text-sm font-bold">E-mail not verified</p>
+          <p className="text-sm text-muted-foreground">
+            {description ?? "Check your inbox for the code or link we sent."}
+          </p>
         </div>
+        <CodeForm email={email} next={next} />
+        {resentNote}
+        {resendRow}
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="items-center text-center">
-          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <Icon className="h-6 w-6 text-primary" />
-          </div>
-          <CardTitle>{title}</CardTitle>
-          <CardDescription className="text-balance">
-            {description ?? defaultDescription}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col items-center gap-4">
-          {resent ? (
-            <p className="text-sm text-muted-foreground">
-              Verification email resent successfully.
-            </p>
-          ) : null}
-          {resendButton}
-          <Link
-            href={backHref}
-            className={buttonVariants({
-              variant: "ghost",
-              className: "w-full",
-            })}
-          >
-            <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
-            {backLabel}
-          </Link>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthShell variant="verify" back={{ href: backHref, label: backLabel }}>
+      <AuthHead title={title}>{description ?? defaultDescription}</AuthHead>
+      {resentNote}
+      <CodeForm email={email} next={next} />
+      {resendRow}
+    </AuthShell>
+  );
+}
+
+/** Confirm the address with the emailed 6-digit code. */
+function CodeForm({ email, next }: { email: string; next?: string }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const { error: failed } = await authClient.emailOtp.verifyEmail({ email, otp: code });
+    if (!failed) {
+      // Signed in already? The proxy sends /sign-in on to /dashboard.
+      window.location.assign(next ?? `/sign-in`);
+      return;
+    }
+    setError(
+      failed.status === 404
+        ? "This server confirms by link: click the link in the email."
+        : failed.status === 429
+          ? "Too many attempts. Please try again later."
+          : "That code is wrong or has expired."
+    );
+    setBusy(false);
+  }
+
+  return (
+    <form onSubmit={submit} className="grid w-full gap-[18px]">
+      <div className="grid gap-1.5">
+        <Label htmlFor="verify-code">6-digit code</Label>
+        <OtpInput id="verify-code" value={code} onChange={setCode} invalid={Boolean(error)} />
+        {error ? (
+          <p role="alert" className="text-[13px] font-semibold text-destructive">
+            {error}
+          </p>
+        ) : null}
+      </div>
+      <Button type="submit" size="lg" className="w-full" disabled={busy || code.length < 6}>
+        {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+        Verify e-mail
+      </Button>
+    </form>
   );
 }

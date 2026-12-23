@@ -5,16 +5,14 @@ import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { UserPlus, Loader2, CircleAlert } from "lucide-react";
+import Link from "next/link";
+import { Loader2, CircleAlert } from "lucide-react";
 import { VerificationPending } from "@/components/verification-pending";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AuthDivider, AuthHead, AuthShell, ShopApplyPrompt } from "@/components/auth/auth-shell";
+import { PasswordInput } from "@/components/auth/password-input";
+import { safeCallback } from "@/lib/routes";
+import { PasswordMeter, WEAK_PASSWORD, isStrongPassword } from "@/components/auth/password-meter";
 import type { SignUpFormProps } from "./types";
 
 const ERROR_MAP: Record<string, string> = {
@@ -22,7 +20,7 @@ const ERROR_MAP: Record<string, string> = {
     "An account with this email already exists. Please sign in instead.",
   INVALID_EMAIL: "Please enter a valid email address.",
   INVALID_PASSWORD: "Please enter a valid password.",
-  PASSWORD_TOO_SHORT: "Password must be at least 8 characters.",
+  PASSWORD_TOO_SHORT: "Password must be at least 10 characters.",
   PASSWORD_TOO_LONG: "Password is too long. Please use 128 characters or fewer.",
   FAILED_TO_CREATE_USER: "Failed to create your account. Please try again.",
   FAILED_TO_CREATE_SESSION:
@@ -42,8 +40,7 @@ function getErrorMessage(error: unknown): string {
 }
 
 export function SignUpForm({ onSuccess, showCardWrapper = true, callbackURL = "/verify-email" }: SignUpFormProps) {
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -53,10 +50,14 @@ export function SignUpForm({ onSuccess, showCardWrapper = true, callbackURL = "/
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    if (!isStrongPassword(password)) {
+      setError(WEAK_PASSWORD);
+      return;
+    }
     setLoading(true);
 
     const { error: signUpError, data } = await authClient.signUp.email(
-      { name: `${firstName} ${lastName}`, email, password, callbackURL: `${window.location.origin}${callbackURL}` },
+      { name: name.trim(), email, password, callbackURL: `${window.location.origin}${safeCallback(callbackURL)}` },
       {
         onError: (ctx) => {
           setError(getErrorMessage(ctx.error));
@@ -76,18 +77,20 @@ export function SignUpForm({ onSuccess, showCardWrapper = true, callbackURL = "/
       if (onSuccess) {
         onSuccess();
       } else {
-        window.location.href = callbackURL;
+        const next = safeCallback(callbackURL);
+        window.location.href = next === "/verify-email" ? "/dashboard" : next;
       }
     }
     setLoading(false);
   };
 
   if (signedUp) {
-    return <VerificationPending email={email} />;
+    const next = safeCallback(callbackURL);
+    return <VerificationPending email={email} next={next === "/verify-email" ? undefined : next} />;
   }
 
   const form = (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="grid gap-[18px]">
       {error ? (
         <Alert variant="destructive" aria-live="polite">
           <CircleAlert />
@@ -95,64 +98,46 @@ export function SignUpForm({ onSuccess, showCardWrapper = true, callbackURL = "/
         </Alert>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2">
-          <Label htmlFor="auth-sign-up-firstName">First name</Label>
-          <Input
-            id="auth-sign-up-firstName"
-            value={firstName}
-            onChange={(e) => setFirstName(e.target.value)}
-            placeholder="John…"
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="auth-sign-up-lastName">Last name</Label>
-          <Input
-            id="auth-sign-up-lastName"
-            value={lastName}
-            onChange={(e) => setLastName(e.target.value)}
-            placeholder="Doe…"
-            required
-          />
-        </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="auth-sign-up-name">Full name</Label>
+        <Input
+          id="auth-sign-up-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoComplete="name"
+          required
+        />
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="auth-sign-up-email">Email</Label>
+      <div className="grid gap-1.5">
+        <Label htmlFor="auth-sign-up-email">E-mail address</Label>
         <Input
           id="auth-sign-up-email"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com…"
           autoComplete="email"
           spellCheck={false}
           required
         />
       </div>
 
-      <div className="space-y-2">
+      <div className="grid gap-1.5">
         <Label htmlFor="auth-sign-up-password">Password</Label>
-        <Input
+        <PasswordInput
           id="auth-sign-up-password"
-          type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Min 8 characters…"
           autoComplete="new-password"
+          aria-describedby="password-rules"
           required
-          minLength={8}
         />
+        <PasswordMeter password={password} />
       </div>
 
-      <Button type="submit" className="w-full" disabled={loading}>
-        {loading ? (
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-        ) : (
-          <UserPlus className="mr-2 h-4 w-4" aria-hidden="true" />
-        )}
-        {loading ? "Creating account…" : "Sign Up"}
+      <Button type="submit" size="lg" className="w-full" disabled={loading}>
+        {loading ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+        {loading ? "Creating account…" : "Create account"}
       </Button>
     </form>
   );
@@ -161,18 +146,17 @@ export function SignUpForm({ onSuccess, showCardWrapper = true, callbackURL = "/
     return form;
   }
 
+  const from = safeCallback(callbackURL);
+  const signInHref = from === "/verify-email" || from === "/dashboard" ? "/sign-in" : `/sign-in?callbackURL=${encodeURIComponent(from)}`;
+
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader className="items-center text-center">
-        <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-          <UserPlus className="h-6 w-6 text-primary" />
-        </div>
-        <CardTitle>Create Account</CardTitle>
-        <CardDescription>
-          Enter your details to create your account
-        </CardDescription>
-      </CardHeader>
-      <CardContent>{form}</CardContent>
-    </Card>
+    <AuthShell variant="signUp">
+      <AuthHead title="Create your account">
+        Already have one? <Link href={signInHref}>Sign in</Link>
+      </AuthHead>
+      {form}
+      <AuthDivider />
+      <ShopApplyPrompt href="/studio/apply" />
+    </AuthShell>
   );
 }

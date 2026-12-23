@@ -5,16 +5,16 @@ import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { LogIn, Loader2, CircleAlert, Fingerprint, Shield } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Loader2, CircleAlert, Fingerprint, Mail } from "lucide-react";
+import Link from "next/link";
 import { VerificationPending } from "@/components/verification-pending";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AuthDivider, AuthHead, AuthShell, ShopApplyPrompt } from "@/components/auth/auth-shell";
+import { EmailCodeSignIn } from "@/components/auth/email-code-sign-in";
+import { PasswordInput } from "@/components/auth/password-input";
+import { OtpInput } from "@/components/auth/otp-input";
+import { safeCallback } from "@/lib/routes";
 import type { SignInFormProps } from "./types";
 
 function GitHubIcon({ className }: { className?: string }) {
@@ -59,9 +59,16 @@ function isEmailNotVerified(error: unknown): boolean {
   return (error as unknown as { code?: string })?.code === "EMAIL_NOT_VERIFIED";
 }
 
+/** Back to where the visitor came from, else the role's home (/dashboard). */
+function destination(): string {
+  return safeCallback(new URLSearchParams(window.location.search).get("callbackURL"));
+}
+
 export function SignInForm({ onSuccess, showCardWrapper = true }: SignInFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
+  const [signUpHref, setSignUpHref] = useState("/sign-up");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
@@ -70,6 +77,20 @@ export function SignInForm({ onSuccess, showCardWrapper = true }: SignInFormProp
   const [twoFactorRequired, setTwoFactorRequired] = useState(false);
   const [twoFactorCode, setTwoFactorCode] = useState("");
   const [twoFactorLoading, setTwoFactorLoading] = useState(false);
+  const [useBackupCode, setUseBackupCode] = useState(false);
+  const [backupCode, setBackupCode] = useState("");
+  const [trustDevice, setTrustDevice] = useState(false);
+  const [passwordChanged, setPasswordChanged] = useState(false);
+  const [emailCode, setEmailCode] = useState(false);
+
+  // Carry "where you came from" over to sign-up.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const from = params.get("callbackURL");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL is only readable after mount
+    setPasswordChanged(params.has("changed"));
+    if (from) setSignUpHref(`/sign-up?callbackURL=${encodeURIComponent(from)}`);
+  }, []);
 
   // Preload passkeys for conditional UI (browser autofill)
   useEffect(() => {
@@ -89,7 +110,7 @@ export function SignInForm({ onSuccess, showCardWrapper = true }: SignInFormProp
     setShowResend(false);
 
     await authClient.signIn.email(
-      { email, password },
+      { email, password, rememberMe: remember },
       {
         onSuccess: (ctx) => {
           if (ctx.data.twoFactorRedirect) {
@@ -100,7 +121,7 @@ export function SignInForm({ onSuccess, showCardWrapper = true }: SignInFormProp
           if (onSuccess) {
             onSuccess();
           } else {
-            window.location.href = "/dashboard";
+            window.location.href = destination();
           }
         },
         onError: (ctx) => {
@@ -117,13 +138,18 @@ export function SignInForm({ onSuccess, showCardWrapper = true }: SignInFormProp
     setError("");
     setTwoFactorLoading(true);
 
-    const { error: totpError } = await authClient.twoFactor.verifyTotp({
-      code: twoFactorCode,
-      trustDevice: true,
-    });
+    const { error: failed } = useBackupCode
+      ? await authClient.twoFactor.verifyBackupCode({ code: backupCode.trim(), trustDevice })
+      : await authClient.twoFactor.verifyTotp({ code: twoFactorCode, trustDevice });
 
-    if (totpError) {
-      setError(totpError.message ?? "Invalid code. Please try again.");
+    if (failed) {
+      setError(
+        failed.code === "INVALID_TWO_FACTOR_COOKIE"
+          ? "This sign-in has timed out. Go back and enter your password again."
+          : failed.status === 429
+            ? "Too many attempts. Please try again later."
+            : (failed.message ?? "Invalid code. Please try again.")
+      );
       setTwoFactorLoading(false);
       return;
     }
@@ -131,7 +157,7 @@ export function SignInForm({ onSuccess, showCardWrapper = true }: SignInFormProp
     if (onSuccess) {
       onSuccess();
     } else {
-      window.location.href = "/dashboard";
+      window.location.href = destination();
     }
   };
 
@@ -145,7 +171,7 @@ export function SignInForm({ onSuccess, showCardWrapper = true }: SignInFormProp
           if (onSuccess) {
             onSuccess();
           } else {
-            window.location.href = "/dashboard";
+            window.location.href = destination();
           }
         },
         onError: (ctx) => {
@@ -166,7 +192,7 @@ export function SignInForm({ onSuccess, showCardWrapper = true }: SignInFormProp
 
     const { error: socialError } = await authClient.signIn.social({
       provider,
-      callbackURL: `${window.location.origin}/dashboard`,
+      callbackURL: `${window.location.origin}${destination()}`,
     });
 
     if (socialError) {
@@ -175,182 +201,174 @@ export function SignInForm({ onSuccess, showCardWrapper = true }: SignInFormProp
     }
   };
 
+  const busy = loading || passkeyLoading || socialLoading !== null;
+
   const form = (
-    <form onSubmit={twoFactorRequired ? handleTwoFactorVerify : handleSubmit} className="space-y-4">
-        {error ? (
-          <Alert variant="destructive" aria-live="polite">
-            <CircleAlert />
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
+    <form onSubmit={twoFactorRequired ? handleTwoFactorVerify : handleSubmit} className="grid gap-[18px]">
+      {error ? (
+        <Alert variant="destructive" aria-live="polite">
+          <CircleAlert />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {twoFactorRequired ? (
         <>
-          <div className="rounded-lg border bg-muted/50 p-3 text-center">
-            <Shield className="mx-auto mb-1 h-5 w-5 text-muted-foreground" aria-hidden="true" />
-            <p className="text-sm font-medium">Two-Factor Authentication</p>
-            <p className="text-xs text-muted-foreground">
-              Enter the 6-digit code from your authenticator app.
-            </p>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="auth-2fa-code">Verification code</Label>
-            <Input
-              id="auth-2fa-code"
-              value={twoFactorCode}
-              onChange={(e) => setTwoFactorCode(e.target.value)}
-              placeholder="000000"
-              maxLength={6}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              required
-            />
-          </div>
-          <Button type="submit" className="w-full" disabled={twoFactorLoading || twoFactorCode.length < 6}>
-            {twoFactorLoading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Shield className="mr-2 h-4 w-4" aria-hidden="true" />
-            )}
-            {twoFactorLoading ? "Verifying…" : "Verify"}
-          </Button>
+          {useBackupCode ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="auth-backup-code">Backup code</Label>
+              <Input
+                id="auth-backup-code"
+                value={backupCode}
+                onChange={(e) => setBackupCode(e.target.value)}
+                autoComplete="one-time-code"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-describedby="auth-backup-hint"
+                required
+              />
+              <p id="auth-backup-hint" className="text-xs text-muted-foreground">
+                Type it exactly as you saved it, including capitals and the dash. Each code works once.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-2">
+              <Label htmlFor="auth-2fa-code">Verification code</Label>
+              <OtpInput id="auth-2fa-code" value={twoFactorCode} onChange={setTwoFactorCode} />
+            </div>
+          )}
+          <label className="flex cursor-pointer items-center gap-3 text-sm text-ink-soft">
+            <Checkbox checked={trustDevice} onCheckedChange={setTrustDevice} />
+            Trust this device for 30 days. Only on your own computer.
+          </label>
           <Button
-            type="button"
-            variant="ghost"
+            type="submit"
+            size="lg"
             className="w-full"
-            onClick={() => { setTwoFactorRequired(false); setTwoFactorCode(""); setError(""); }}
+            disabled={twoFactorLoading || (useBackupCode ? !backupCode.trim() : twoFactorCode.length < 6)}
           >
-            Back to sign in
+            {twoFactorLoading ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+            {twoFactorLoading ? "Checking…" : useBackupCode ? "Verify backup code" : "Verify and continue"}
           </Button>
+          <div className="grid justify-items-center">
+            <Button type="button" variant="link" onClick={() => { setUseBackupCode((v) => !v); setError(""); }}>
+              {useBackupCode ? "Back to the 6-digit code" : "Use a backup code"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => { setTwoFactorRequired(false); setUseBackupCode(false); setTwoFactorCode(""); setBackupCode(""); setError(""); }}
+            >
+              Back to sign in
+            </Button>
+          </div>
         </>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handleSocialSignIn("github")}
-              disabled={loading || passkeyLoading || socialLoading !== null}
-            >
-              {socialLoading === "github" ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <GitHubIcon className="mr-2 h-4 w-4" />
-              )}
-              GitHub
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handleSocialSignIn("google")}
-              disabled={loading || passkeyLoading || socialLoading !== null}
-            >
-              {socialLoading === "google" ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <GoogleIcon className="mr-2 h-4 w-4" />
-              )}
-              Google
-            </Button>
-          </div>
-
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-card px-2 text-muted-foreground">or</span>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="auth-sign-in-email">Email</Label>
+          <div className="grid gap-1.5">
+            <Label htmlFor="auth-sign-in-email">E-mail address</Label>
             <Input
               id="auth-sign-in-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com…"
               autoComplete="email webauthn"
               spellCheck={false}
               required
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="grid gap-1.5">
             <Label htmlFor="auth-sign-in-password">Password</Label>
-            <Input
+            <PasswordInput
               id="auth-sign-in-password"
-              type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Your password…"
               autoComplete="current-password"
               required
             />
           </div>
 
-          <Button type="submit" className="w-full" disabled={loading || passkeyLoading || socialLoading !== null}>
-            {loading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <LogIn className="mr-2 h-4 w-4" aria-hidden="true" />
-            )}
-            {loading ? "Signing in…" : "Sign In"}
-          </Button>
-
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-card px-2 text-muted-foreground">or</span>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="flex min-h-6 cursor-pointer items-center gap-3 text-sm text-ink-soft">
+              <Checkbox checked={remember} onCheckedChange={setRemember} />
+              Keep me signed in
+            </label>
+            <Link href="/forgot-password" className="text-sm font-[650] underline underline-offset-3">
+              Forgot password?
+            </Link>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={handlePasskeySignIn}
-            disabled={loading || passkeyLoading || socialLoading !== null}
-          >
-            {passkeyLoading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Fingerprint className="mr-2 h-4 w-4" aria-hidden="true" />
-            )}
-            Sign in with Passkey
+          <Button type="submit" size="lg" className="w-full" disabled={busy}>
+            {loading ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+            {loading ? "Signing in…" : "Sign in"}
           </Button>
+
+          <AuthDivider />
+
+          <div className="grid gap-2.5">
+            <Button type="button" variant="outline" className="w-full" onClick={() => { setError(""); setEmailCode(true); }} disabled={busy}>
+              <Mail aria-hidden="true" />
+              Sign in with an emailed code
+            </Button>
+            <div className="grid grid-cols-2 gap-2.5">
+              <Button type="button" variant="outline" onClick={() => handleSocialSignIn("github")} disabled={busy}>
+                {socialLoading === "github" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <GitHubIcon />}
+                GitHub
+              </Button>
+              <Button type="button" variant="outline" onClick={() => handleSocialSignIn("google")} disabled={busy}>
+                {socialLoading === "google" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <GoogleIcon />}
+                Google
+              </Button>
+            </div>
+            <Button type="button" variant="outline" className="w-full" onClick={handlePasskeySignIn} disabled={busy}>
+              {passkeyLoading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Fingerprint aria-hidden="true" />}
+              Sign in with passkey
+            </Button>
+          </div>
         </>
       )}
     </form>
   );
 
-  if (!showCardWrapper) {
-    return (
-      <>
-        {form}
-        {showResend ? <VerificationPending variant="inline" email={email} /> : null}
-      </>
-    );
-  }
+  const body = (
+    <>
+      {emailCode ? (
+        <EmailCodeSignIn
+          email={email}
+          onEmailChange={setEmail}
+          onSignedIn={() => (onSuccess ? onSuccess() : window.location.assign(destination()))}
+          onBack={() => setEmailCode(false)}
+        />
+      ) : (
+        form
+      )}
+      {showResend ? <VerificationPending variant="inline" email={email} /> : null}
+    </>
+  );
+
+  if (!showCardWrapper) return body;
 
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader className="items-center text-center">
-        <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-          <LogIn className="h-6 w-6 text-primary" />
-        </div>
-        <CardTitle>Sign In</CardTitle>
-        <CardDescription>
-          Enter your credentials to access your account
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {form}
-        {showResend ? <VerificationPending variant="inline" email={email} /> : null}
-      </CardContent>
-    </Card>
+    <AuthShell variant={twoFactorRequired ? "twoFactor" : "signIn"}>
+      {twoFactorRequired ? (
+        <AuthHead title={useBackupCode ? "Use a backup code" : "Enter your code"}>
+          {useBackupCode
+            ? "Enter one of the backup codes you saved when you turned on two-step verification."
+            : "Enter the 6-digit code from your authenticator app."}
+        </AuthHead>
+      ) : (
+        <AuthHead title="Sign in">
+          New to Morrow? <Link href={signUpHref}>Create an account</Link>
+        </AuthHead>
+      )}
+      {passwordChanged && !twoFactorRequired ? (
+        <p className="rounded-lg bg-sage-pale px-3.5 py-3 text-sm text-sage-ink" role="status">
+          <strong>Password updated.</strong> Sign in with your new password.
+        </p>
+      ) : null}
+      <div className="grid gap-[18px]">{body}</div>
+      {twoFactorRequired || emailCode ? null : <ShopApplyPrompt href="/sign-up?callbackURL=%2Fstudio%2Fapply" />}
+    </AuthShell>
   );
 }
